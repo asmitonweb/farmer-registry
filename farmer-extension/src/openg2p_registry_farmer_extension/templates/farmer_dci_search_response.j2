@@ -130,6 +130,17 @@
 {{- items | tojson -}}
 {%- endmacro -%}
 
+{%- macro record_place(record) -%}
+{
+  "name": {{ (record.get('address_line_2') or record.get('locality') or '') | tojson }}{% if record.get('latitude') not in [none, ''] and record.get('longitude') not in [none, ''] %},
+  "geo": {
+    "@type": "spdci:GeoLocation",
+    "latitude": {{ record.get('latitude') }},
+    "longitude": {{ record.get('longitude') }}
+  }{% endif %}
+}
+{%- endmacro -%}
+
 {%- set d = expanded -%}
 {%- set farmer_list = d.get('farmer') or [] -%}
 {%- set farmer = d if d.get('foundational_id') is not none or d.get('first_name') is not none or d.get('land') is not none or d.get('membership_details') is not none or d.get('disabled') is not none else (farmer_list[0] if farmer_list else {}) -%}
@@ -144,6 +155,15 @@
 {%- endfor -%}
 {%- set first_score = selected_score.record or (score_records[0] if score_records else {}) -%}
 {%- set land_list = farmer.get('land') or [] -%}
+{%- set contact = namespace(primary=none, first=none) -%}
+{%- for entry in farmer.get('farmer_phone') or [] -%}
+{%- set number = (entry.get('phone_number') or '') | trim -%}
+{%- if number -%}
+{%- if contact.first is none -%}{%- set contact.first = number -%}{%- endif -%}
+{%- if contact.primary is none and entry.get('is_primary') -%}{%- set contact.primary = number -%}{%- endif -%}
+{%- endif -%}
+{%- endfor -%}
+{%- set contact_phone = contact.primary or contact.first or (farmer.get('phone_number') or farmer.get('mobile_number') or '') | trim -%}
 {%- set machinery_list = farmer.get('machinery') or [] -%}
 {
   "farmer_personal_details": {
@@ -172,14 +192,16 @@
       },
       "sex": {{ sex(farmer.get('gender')) | tojson }},
       "birth_date": {{ (farmer.get('birth_date') or '') | tojson }},
+      {% if farmer.get('email') %}"email": {{ farmer.get('email') | tojson }},{% endif %}
       "phone_number": [
-        {%- if farmer.get('phone_number') or farmer.get('mobile_number') or farmer.get('has_personal_phone') -%}
-        {{ (farmer.get('phone_number') or farmer.get('mobile_number') or '') | tojson }}
+        {%- if contact_phone -%}
+        {{ contact_phone | tojson }}
         {%- endif -%}
       ],
       "registration_date": {{ (farmer.get('registration_date') or farmer.get('created_at') or '') | tojson }},
       "last_updated": {{ (farmer.get('last_approved_at') or '') | tojson }}
     },
+    "place": {{ record_place(farmer) }},
     "self_id_disability": {{ 'true' if farmer.get('disabled', farmer.get('is_disabled', false)) else 'false' }},
     "marital_status": {{ (farmer.get('marital_status') or '') | string | lower | tojson }},
     "language_code": [
@@ -200,14 +222,7 @@
       }
     ],
     "group_type": "family",
-    "place": {
-      "name": {{ (household.get('address_line_2') or household.get('locality') or '') | tojson }},
-      "geo": {
-        "@type": "spdci:GeoLocation",
-        "latitude": {{ household.get('latitude') or 0 }},
-        "longitude": {{ household.get('longitude') or 0 }}
-      }
-    },
+    "place": {{ record_place(household) }},
     "poverty_score": {{ first_score.get('computed_score') if first_score.get('computed_score') is not none else 'null' }},
     "poverty_score_type": {{ (first_score.get('score_type') or '') | tojson }},
     "group_head_info": {
@@ -291,14 +306,7 @@
     {%- set first_farm_input = farm_inputs[0] if farm_inputs else {} -%}
     {
       "farm_type": {{ farm_type(land.get('farm_type') or land.get('farm_type_enum') or '') | tojson }},
-      "place": {
-        "name": {{ (land.get('address_line_2') or land.get('locality') or '') | tojson }},
-        "geo": {
-          "@type": "spdci:GeoLocation",
-          "latitude": {{ land.get('latitude') or 0 }},
-          "longitude": {{ land.get('longitude') or 0 }}
-        }
-      },
+      "place": {{ record_place(land) }},
       "land_tenure": {{ land_tenure(land.get('land_ownership_type')) | tojson }},
       "land_size": {{ land.get('land_size') or 0 }},
       "measurement": {{ measurement_unit(land.get('unit')) | tojson }},
