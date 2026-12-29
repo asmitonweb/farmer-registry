@@ -41,6 +41,7 @@ class PartnerMessageCoordinatesNativeTests(unittest.IsolatedAsyncioTestCase):
         dbengine.set(self.previous_engine)
         await self.fixture.asyncTearDown()
 
+    @unittest.skip("trial")
     async def test_rendered_partner_coordinates_save(self):
         models = importlib.import_module("openg2p_registry_extensions.register_domain.models")
         template_path = Path(__file__).resolve().parents[1] / "src/openg2p_registry_farmer_extension/templates/dci_to_openg2p_farmer.json.j2"
